@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useAuthContext } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { buildAppError, extractMessage } from "@/lib/error-utils";
 
 export const useAuth = () => {
   const { requestLoginCode, verifyCode, signup, logout, user, token, loading } =
@@ -14,10 +16,13 @@ export const useAuth = () => {
       setSubmitting(true);
       setError(null);
       await signup(email);
+      toast.success("Sign-up request sent");
       return true;
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Unable to sign up");
-      return false;
+      const message = extractMessage(err, "Unable to sign up");
+      setError(message);
+      toast.error(message);
+      throw buildAppError(message, err);
     } finally {
       setSubmitting(false);
     }
@@ -28,10 +33,13 @@ export const useAuth = () => {
       setSubmitting(true);
       setError(null);
       await requestLoginCode(email);
+      toast.success("Magic link code sent");
       return true;
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Unable to request login code");
-      return false;
+      const message = extractMessage(err, "Unable to request login code");
+      setError(message);
+      toast.error(message);
+      throw buildAppError(message, err);
     } finally {
       setSubmitting(false);
     }
@@ -42,10 +50,13 @@ export const useAuth = () => {
       setSubmitting(true);
       setError(null);
       await verifyCode({ code });
+      toast.success("Logged in");
       return true;
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Invalid code");
-      return false;
+      const message = extractMessage(err, "Invalid code");
+      setError(message);
+      toast.error(message);
+      throw buildAppError(message, err);
     } finally {
       setSubmitting(false);
     }

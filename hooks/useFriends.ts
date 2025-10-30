@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import apiClient from "@/lib/apiClient";
+import { endpoints } from "@/lib/endpoints";
 import { normalizeListResponse } from "@/lib/utils";
+import { buildAppError, extractMessage } from "@/lib/error-utils";
 
 type FriendStatus = "accepted" | "pending" | "requested" | string;
 
@@ -26,7 +29,7 @@ export const useFriends = () => {
         try {
             setLoading(true);
             setError(null);
-            const { data } = await apiClient.get("/friends/list");
+            const { data } = await apiClient.get(endpoints.friends.list);
             const friendsPayload =
                 (data as { data?: { friends?: FriendEntry[] } }).data?.friends ??
                 (data as { friends?: FriendEntry[] }).friends ??
@@ -34,7 +37,10 @@ export const useFriends = () => {
 
             setFriends(normalizeListResponse<FriendEntry>(friendsPayload));
         } catch (err: any) {
-            setError(err?.response?.data?.message ?? "Unable to load friends");
+            const message = extractMessage(err, "Unable to load friends");
+            setError(message);
+            toast.error(message);
+            throw buildAppError(message, err);
         } finally {
             setLoading(false);
         }
@@ -43,22 +49,28 @@ export const useFriends = () => {
     const searchUsers = useCallback(async (query: string) => {
         if (!query.trim()) return [] as FriendEntry[];
         try {
-            const { data } = await apiClient.get("/friends/search", {
+            const { data } = await apiClient.get(endpoints.friends.search, {
                 params: { search: query },
             });
             return normalizeListResponse<FriendEntry>(data);
         } catch (err: any) {
-            setError(err?.response?.data?.message ?? "Unable to search users");
-            return [];
+            const message = extractMessage(err, "Unable to search users");
+            setError(message);
+            toast.error(message);
+            throw buildAppError(message, err);
         }
     }, []);
 
     const inviteEmail = useCallback(async (email: string) => {
         try {
             setError(null);
-            await apiClient.post("/friends/invite", { email });
+            await apiClient.post(endpoints.friends.invite, { email });
+            toast.success("Invite sent");
         } catch (err: any) {
-            setError(err?.response?.data?.message ?? "Unable to send invite");
+            const message = extractMessage(err, "Unable to send invite");
+            setError(message);
+            toast.error(message);
+            throw buildAppError(message, err);
         }
     }, []);
 
@@ -66,12 +78,16 @@ export const useFriends = () => {
         async (friendId: string, name: string) => {
             try {
                 setError(null);
-                await apiClient.post("/friends/create", null, {
+                await apiClient.post(endpoints.friends.create, null, {
                     params: { id: friendId, name },
                 });
                 await fetchFriends();
+                toast.success("Friend added");
             } catch (err: any) {
-                setError(err?.response?.data?.message ?? "Unable to add friend");
+                const message = extractMessage(err, "Unable to add friend");
+                setError(message);
+                toast.error(message);
+                throw buildAppError(message, err);
             }
         },
         [fetchFriends]
@@ -81,10 +97,14 @@ export const useFriends = () => {
         async (id: string) => {
             try {
                 setError(null);
-                await apiClient.post("/friends/accept", { id });
+                await apiClient.post(endpoints.friends.accept, { id });
                 await fetchFriends();
+                toast.success("Request accepted");
             } catch (err: any) {
-                setError(err?.response?.data?.message ?? "Unable to accept request");
+                const message = extractMessage(err, "Unable to accept request");
+                setError(message);
+                toast.error(message);
+                throw buildAppError(message, err);
             }
         },
         [fetchFriends]
@@ -94,10 +114,14 @@ export const useFriends = () => {
         async (id: string) => {
             try {
                 setError(null);
-                await apiClient.post("/friends/ignore", { id });
+                await apiClient.post(endpoints.friends.ignore, { id });
                 await fetchFriends();
+                toast.success("Request ignored");
             } catch (err: any) {
-                setError(err?.response?.data?.message ?? "Unable to ignore request");
+                const message = extractMessage(err, "Unable to ignore request");
+                setError(message);
+                toast.error(message);
+                throw buildAppError(message, err);
             }
         },
         [fetchFriends]
@@ -107,19 +131,23 @@ export const useFriends = () => {
         async (friendId: string) => {
             try {
                 setError(null);
-                await apiClient.post("/friends/delete", null, {
+                await apiClient.post(endpoints.friends.delete, null, {
                     params: { id: friendId },
                 });
                 await fetchFriends();
+                toast.success("Friend removed");
             } catch (err: any) {
-                setError(err?.response?.data?.message ?? "Unable to delete friend");
+                const message = extractMessage(err, "Unable to delete friend");
+                setError(message);
+                toast.error(message);
+                throw buildAppError(message, err);
             }
         },
         [fetchFriends]
     );
 
     useEffect(() => {
-        fetchFriends();
+        fetchFriends().catch(() => undefined);
     }, [fetchFriends]);
 
     return useMemo(

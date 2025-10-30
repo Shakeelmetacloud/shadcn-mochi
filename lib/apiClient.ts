@@ -1,30 +1,84 @@
-import axios from "axios";
+"use client";
 
-const apiClient = axios.create({
-  baseURL: "http://72.60.234.139/api",
-  headers: {
-    "Content-Type": "application/json"
-  }
+import axios, {
+  AxiosError,
+  AxiosInstance,
+  AxiosRequestConfig,
+  AxiosResponse
+} from "axios";
+import { buildAppError } from "@/lib/error-utils";
+
+interface ApiErrorBody {
+  message?: string;
+  code?: string;
+  errors?: Record<string, unknown>;
+}
+
+export type AppHttpError = Error & {
+  status?: number;
+  code?: string;
+  data?: unknown;
+};
+
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ??
+  "http://72.60.234.139/api";
+
+const apiClient: AxiosInstance = axios.create({
+  baseURL: BASE_URL,
+  timeout: 15_000
 });
 
-apiClient.interceptors.request.use((config) => {
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("mochi_token");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+const getAccessToken = () => {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem("mochi_token");
+  } catch {
+    return null;
   }
+};
+
+apiClient.interceptors.request.use((config: AxiosRequestConfig) => {
+  const headers = config.headers ?? {};
+  headers["Accept"] = headers["Accept"] ?? "application/json";
+  if (config.method && config.method.toLowerCase() !== "get") {
+    headers["Content-Type"] = headers["Content-Type"] ?? "application/json";
+  }
+
+  const token = getAccessToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  config.headers = headers;
   return config;
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("mochi_token");
-      document.cookie = "mochi_token=; Max-Age=0; path=/";
+  (response: AxiosResponse) => response,
+  (error: AxiosError<ApiErrorBody>) => {
+    const status = error.response?.status;
+    const message =
+      error.response?.data?.message ??
+      error.message ??
+      "Unexpected error communicating with the server";
+
+    if (status === 401 && typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("mochi_token");
+        document.cookie = "mochi_token=; Max-Age=0; path=/";
+      } catch {
+        /* ignore */
+      }
     }
-    return Promise.reject(error);
+
+    const appError = buildAppError(message, error) as AppHttpError;
+    appError.status = status;
+    appError.data = error.response?.data;
+    appError.code =
+      error.response?.data?.code ?? (status ? `HTTP_${status}` : undefined);
+
+    return Promise.reject(appError);
   }
 );
 

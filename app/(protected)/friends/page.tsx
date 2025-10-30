@@ -24,6 +24,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 
 export default function FriendsPage() {
     const router = useRouter();
@@ -52,9 +60,13 @@ export default function FriendsPage() {
                     return;
                 }
 
-                const results = await searchUsers(trimmed);
-                setSearchResults(results);
-                setSearchAttempted(true);
+                try {
+                    const results = await searchUsers(trimmed);
+                    setSearchResults(results);
+                    setSearchAttempted(true);
+                } catch {
+                    // handled via toast in hook
+                }
             }, 450),
         [searchUsers]
     );
@@ -85,18 +97,26 @@ export default function FriendsPage() {
             return;
         }
 
-        const results = await searchUsers(query);
-        setSearchResults(results);
-        setSearchAttempted(true);
+        try {
+            const results = await searchUsers(query);
+            setSearchResults(results);
+            setSearchAttempted(true);
+        } catch {
+            // toast handled in hook
+        }
     };
 
     const handleAddFriend = async (friendId: string, name?: string) => {
-        await addFriend(friendId, name ?? "");
-        setManageOpen(false);
-        setSearchTerm("");
-        setSearchResults([]);
-        setSearchAttempted(false);
-        debouncedSearch.cancel();
+        try {
+            await addFriend(friendId, name ?? "");
+            setManageOpen(false);
+            setSearchTerm("");
+            setSearchResults([]);
+            setSearchAttempted(false);
+            debouncedSearch.cancel();
+        } catch {
+            // toast handled in hook
+        }
     };
 
     const handleMessage = (friendId: string) => {
@@ -111,91 +131,92 @@ export default function FriendsPage() {
 
     return (
         <>
-            {manageOpen ? (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-                    <Card className="w-full max-w-2xl shadow-xl">
-                        <CardHeader className="flex flex-row items-start justify-between gap-4 pb-4">
-                            <div>
-                                <CardTitle>Grow your network</CardTitle>
-                                <CardDescription>
-                                    Search the Mochi community and send a friend request.
-                                </CardDescription>
-                            </div>
+            <Dialog open={manageOpen} onOpenChange={setManageOpen}>
+                <DialogContent className="w-full max-w-2xl space-y-6">
+                    <DialogHeader className="text-left">
+                        <DialogTitle>Grow your network</DialogTitle>
+                        <DialogDescription>
+                            Search the Mochi community and send a friend request.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                            <Input
+                                placeholder="Search Mochi-OS users"
+                                value={searchTerm}
+                                onChange={(event) =>
+                                    setSearchTerm(event.target.value)
+                                }
+                            />
                             <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setManageOpen(false)}>
-                                <X className="mr-2 h-4 w-4" />
-                                Close
+                                variant="secondary"
+                                className="sm:w-32"
+                                onClick={handleSearch}>
+                                <Search className="mr-2 h-4 w-4" />
+                                Search
                             </Button>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                                <Input
-                                    placeholder="Search Mochi-OS users"
-                                    value={searchTerm}
-                                    onChange={(event) =>
-                                        setSearchTerm(event.target.value)
-                                    }
-                                />
-                                <Button
-                                    variant="secondary"
-                                    className="sm:w-32"
-                                    onClick={handleSearch}>
-                                    <Search className="mr-2 h-4 w-4" />
-                                    Search
-                                </Button>
-                            </div>
-                            <div className="space-y-3">
-                                {searchResults.map((person) => {
-                                    const primary =
-                                        person.name ??
-                                        person.identity ??
-                                        person.fingerprint ??
-                                        "Unknown member";
-                                    const secondary =
-                                        person.identity ??
-                                        (person.fingerprint ? `ID: ${person.fingerprint}` : null);
-                                    const canAdd = Boolean(person.id);
+                        </div>
+                        <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
+                            {searchResults.map((person) => {
+                                const primary =
+                                    person.name ??
+                                    person.identity ??
+                                    person.fingerprint ??
+                                    "Unknown member";
+                                const secondary =
+                                    person.identity ??
+                                    (person.fingerprint
+                                        ? `ID: ${person.fingerprint}`
+                                        : null);
+                                const canAdd = Boolean(person.id);
 
-                                    return (
-                                        <div
-                                            key={(person.id as string | undefined) ?? primary}
-                                            className="flex items-center justify-between rounded-3xl border border-border/60 bg-background/80 p-4 shadow-sm">
-                                            <div>
-                                                <p className="text-sm font-semibold">{primary}</p>
-                                                {secondary ? (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {secondary}
-                                                    </p>
-                                                ) : null}
-                                            </div>
-                                            <Button
-                                                size="sm"
-                                                onClick={() =>
-                                                    person.id &&
-                                                    handleAddFriend(
-                                                        person.id,
-                                                        person?.name ?? primary
-                                                    )
-                                                }
-                                                disabled={!canAdd}>
-                                                <UserPlus className="mr-1 h-4 w-4" /> Add
-                                            </Button>
+                                return (
+                                    <div
+                                        key={
+                                            (person.id as string | undefined) ??
+                                            primary
+                                        }
+                                        className="flex items-center justify-between rounded-3xl border border-border/60 bg-background/80 p-4 shadow-sm">
+                                        <div>
+                                            <p className="text-sm font-semibold">
+                                                {primary}
+                                            </p>
+                                            {secondary ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {secondary}
+                                                </p>
+                                            ) : null}
                                         </div>
-                                    );
-                                })}
-                                {discoverEmptyMessage ? (
-                                    <p className="text-sm text-muted-foreground">
-                                        {discoverEmptyMessage}
-                                    </p>
-                                ) : null}
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            ) : null}
-
+                                        <Button
+                                            size="sm"
+                                            onClick={() =>
+                                                person.id &&
+                                                handleAddFriend(
+                                                    person.id,
+                                                    person?.name ?? primary
+                                                )
+                                            }
+                                            disabled={!canAdd}>
+                                            <UserPlus className="mr-1 h-4 w-4" /> Add
+                                        </Button>
+                                    </div>
+                                );
+                            })}
+                            {discoverEmptyMessage ? (
+                                <p className="text-sm text-muted-foreground">
+                                    {discoverEmptyMessage}
+                                </p>
+                            ) : null}
+                        </div>
+                    </div>
+                    <DialogFooter className="justify-start text-xs text-muted-foreground">
+                        <p>
+                            Can&apos;t find a teammate? Ask them to join Mochi-OS or check
+                            back later.
+                        </p>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
             <div className="space-y-6">
                 <div className="flex flex-col gap-4 rounded-3xl border border-border/60 bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -248,9 +269,15 @@ export default function FriendsPage() {
                                                             size="sm"
                                                             className="flex-1 rounded-full sm:flex-none"
                                                             variant="secondary"
-                                                            onClick={() =>
-                                                                acceptRequest(friend.id)
-                                                            }>
+                                                            onClick={async () => {
+                                                                try {
+                                                                    await acceptRequest(
+                                                                        friend.id
+                                                                    );
+                                                                } catch {
+                                                                    // toast handled in hook
+                                                                }
+                                                            }}>
                                                             <UserRoundCheck className="mr-1 h-4 w-4" />
                                                             Accept
                                                         </Button>
@@ -258,9 +285,15 @@ export default function FriendsPage() {
                                                             size="sm"
                                                             className="flex-1 rounded-full sm:flex-none"
                                                             variant="ghost"
-                                                            onClick={() =>
-                                                                ignoreRequest(friend.id)
-                                                            }>
+                                                            onClick={async () => {
+                                                                try {
+                                                                    await ignoreRequest(
+                                                                        friend.id
+                                                                    );
+                                                                } catch {
+                                                                    // toast handled in hook
+                                                                }
+                                                            }}>
                                                             <UserRoundMinus className="mr-1 h-4 w-4" />
                                                             Ignore
                                                         </Button>
@@ -287,11 +320,18 @@ export default function FriendsPage() {
                                                                 </Button>
                                                             </DropdownMenu.Trigger>
                                                             <DropdownMenu.Content className="z-50 w-48 rounded-2xl border border-border bg-popover p-1 shadow-md3">
-                                                                <DropdownMenu.Item asChild>
+                                                                <DropdownMenu.Item
+                                                                    asChild>
                                                                     <button
-                                                                        onClick={() =>
-                                                                            deleteFriend(friend.id)
-                                                                        }
+                                                                        onClick={async () => {
+                                                                            try {
+                                                                                await deleteFriend(
+                                                                                    friend.id
+                                                                                );
+                                                                            } catch {
+                                                                                // toast handled in hook
+                                                                            }
+                                                                        }}
                                                                         className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-destructive transition hover:bg-destructive/10">
                                                                         Remove friend
                                                                     </button>
