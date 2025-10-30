@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import apiClient from "@/lib/apiClient";
+import { authEvents } from "@/lib/auth-events";
 import { persistToken } from "@/lib/utils";
 
 export interface UserProfile {
@@ -81,6 +82,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
     router.replace("/signin");
   }, [router]);
+
+  useEffect(() => {
+    const unsubscribe = authEvents.onUnauthorized(() => {
+      logout();
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [logout]);
 
   const value = useMemo(
     () => ({

@@ -7,6 +7,8 @@ import axios, {
   AxiosResponse
 } from "axios";
 import { buildAppError } from "@/lib/error-utils";
+import { authEvents } from "@/lib/auth-events";
+import { persistToken } from "@/lib/utils";
 
 interface ApiErrorBody {
   message?: string;
@@ -65,10 +67,11 @@ apiClient.interceptors.response.use(
 
     if (status === 401 && typeof window !== "undefined") {
       try {
-        localStorage.removeItem("mochi_token");
-        document.cookie = "mochi_token=; Max-Age=0; path=/";
+        persistToken(null);
       } catch {
         /* ignore */
+      } finally {
+        authEvents.emitUnauthorized();
       }
     }
 
